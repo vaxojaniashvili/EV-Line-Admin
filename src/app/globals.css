@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* The same colours as in the app. */
+@theme inline {
+  --color-forest: #042c1e;
+  --color-forest-soft: #0a4630;
+  --color-lime: #c8f75a;
+  --color-canvas: #f1f6f2;
+  --color-surface: #ffffff;
+  --color-line: #d8e6dd;
+  --color-ink: #0a1f16;
+  --color-muted: #5a7166;
+  --color-on-forest: #a9cdbb;
+  --color-primary: #0a8451;
+  --color-primary-soft: #d5f2e2;
+  --color-warning: #8f5200;
+  --color-warning-soft: #ffebcb;
+  --color-danger: #c8322b;
+  --color-danger-soft: #fce1df;
+  --font-sans: var(--font-georgian), system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(4 30 20 / 0.97);
+  }
+}
