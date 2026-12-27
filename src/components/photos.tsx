@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 
+import { photoSrc } from '@/lib/format';
 import { SLOT_LABELS } from '@/lib/labels';
 import type { Photos as PhotoMap } from '@/lib/types';
 
@@ -17,15 +18,15 @@ export function Photos({ photos, title }: { photos: PhotoMap; title?: string }) 
   const [index, setIndex] = useState<number | null>(null);
   const list = Object.entries(photos)
     .sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b))
-    .map(([slot, url]) => ({ label: SLOT_LABELS[slot] ?? slot, src: url.replace(/^\/v1/, '') }));
+    .map(([slot, url]) => ({ label: SLOT_LABELS[slot] ?? slot, src: photoSrc(url) }));
   if (!list.length) return null;
   const open = index === null ? undefined : list[index];
   const move = (step: number) => setIndex((i) => ((i ?? 0) + step + list.length) % list.length);
 
   return (
     <div>
-      {title && <p className="mb-2 text-xs text-muted">{title}</p>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      {title && <p className="mb-2 text-sm font-medium">{title}</p>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {list.map(({ label, src }, i) => (
           <li key={src}>
             <button
@@ -36,7 +37,7 @@ export function Photos({ photos, title }: { photos: PhotoMap; title?: string }) 
               }}
               className="group block w-full text-left"
             >
-              <span className="relative block aspect-4/3 overflow-hidden rounded-2xl bg-canvas">
+              <span className="relative block aspect-4/3 overflow-hidden rounded-lg border border-line bg-canvas">
                 <Image
                   src={src}
                   alt=""

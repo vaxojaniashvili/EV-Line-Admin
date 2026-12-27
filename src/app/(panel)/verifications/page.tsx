@@ -1,23 +1,47 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import { Decision } from '@/components/decision';
-import { Photos } from '@/components/photos';
-import { Card, Empty, ListSkeleton, PageTitle, PersonLine, StatusPill, Tabs } from '@/components/ui';
+import { CommandMenu } from '@/components/commands';
+import { Toolbar } from '@/components/toolbar';
+import {
+  Cell,
+  type Column,
+  Empty,
+  PageTitle,
+  Pager,
+  PersonLine,
+  StatusPill,
+  Table,
+  TableSkeleton,
+  ToolbarSkeleton,
+} from '@/components/ui';
 import { api } from '@/lib/api';
+import { documentCommands } from '@/lib/commands';
 import { formatDateTime } from '@/lib/format';
-import { REVIEW_TABS, readChoice, type Search } from '@/lib/search';
-import type { Verification } from '@/lib/types';
+import { type Filter, readList, REVIEW_CHOICES, type Search } from '@/lib/search';
+import type { Page, Verification } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'საბუთები' };
 
-const REASONS = ['ფოტო ბუნდოვანია', 'საბუთი ბოლომდე არ ჩანს', 'საბუთს ვადა გაუვიდა', 'სახელი არ ემთხვევა'];
+const FILTERS: Filter[] = [{ name: 'status', label: 'სტატუსი', choices: REVIEW_CHOICES }];
+const COLUMNS: Column[] = [
+  { title: 'სახელი' },
+  { title: 'საბუთი', className: 'hidden sm:table-cell' },
+  { title: 'გამოგზავნა', className: 'hidden md:table-cell' },
+  { title: 'სტატუსი' },
+];
 
 export default function VerificationsPage({ searchParams }: PageProps<'/verifications'>) {
   return (
     <>
-      <PageTitle title="საბუთები" text="მომხმარებელი მანქანას მხოლოდ დამტკიცების შემდეგ დაჯავშნის." />
-      <Suspense fallback={<ListSkeleton />}>
+      <PageTitle
+        title="საბუთები"
+        text="ფოტოების სანახავად სახელს დააჭირე. მანქანას მხოლოდ დამტკიცებული მომხმარებელი დაჯავშნის."
+      />
+      <Suspense fallback={<ToolbarSkeleton />}>
+        <Toolbar placeholder="სახელი ან ტელეფონი" filters={FILTERS} />
+      </Suspense>
+      <Suspense fallback={<TableSkeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
     </>
@@ -25,30 +49,36 @@ export default function VerificationsPage({ searchParams }: PageProps<'/verifica
 }
 
 async function List({ searchParams }: { searchParams: Search }) {
-  const status = readChoice((await searchParams).status, REVIEW_TABS);
-  const rows = await api<Verification[]>(`/admin/verifications?status=${status}`);
+  const { path, query, page, filtered } = readList(await searchParams, FILTERS);
+  const { items, ...pager } = await api<Page<Verification>>(`/admin/verifications?${path}`);
+  if (!items.length) return <Empty filtered={filtered} text="საბუთები ჯერ არავის გამოუგზავნია." />;
   return (
     <>
-      <Tabs path="/verifications" current={status} tabs={REVIEW_TABS} />
-      {!rows.length && <Empty text="აქ არაფერია." />}
-      <div className="grid gap-4">
-        {rows.map((row) => (
-          <Card key={row.userId} className="grid gap-5">
-            <div className="flex items-start justify-between gap-4">
+      <Table columns={COLUMNS}>
+        {items.map((row) => (
+          <tr key={row.userId}>
+            <Cell className="max-w-56">
               <PersonLine person={row.user} />
-              <div className="flex flex-col items-end gap-1.5">
-                <StatusPill status={row.status} />
-                <span className="text-xs text-muted">{formatDateTime(row.submittedAt)}</span>
-              </div>
-            </div>
-            <Photos photos={row.photos} />
-            {row.reason && <p className="text-sm text-danger">მიზეზი: {row.reason}</p>}
-            {row.status === 'pending' && (
-              <Decision kind="verification" id={row.userId} yes="დამტკიცება" no="უარყოფა" reasons={REASONS} />
-            )}
-          </Card>
+            </Cell>
+            <Cell className="hidden sm:table-cell">
+              მოწმობა და {row.identity === 'passport' ? 'პასპორტი' : 'პირადობა'}
+            </Cell>
+            <Cell className="hidden whitespace-nowrap md:table-cell">{formatDateTime(row.submittedAt)}</Cell>
+            <Cell>
+              <StatusPill status={row.status} />
+            </Cell>
+            <Cell>
+              <CommandMenu
+                label={row.user.name}
+                links={[{ href: `/users/${row.userId}`, label: 'ფოტოების ნახვა' }]}
+                // Approving without looking at the photos would be a mistake, so that is on the person's page.
+                commands={documentCommands(row).filter(({ change }) => change !== 'approveDocuments')}
+              />
+            </Cell>
+          </tr>
         ))}
-      </div>
+      </Table>
+      <Pager path="/verifications" query={query} page={page} {...pager} />
     </>
   );
 }

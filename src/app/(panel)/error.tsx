@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { startTransition } from 'react';
 
+import { button } from '@/components/button';
+
 export default function PanelError({ reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   const retry = () =>
@@ -13,14 +15,11 @@ export default function PanelError({ reset }: { error: Error; reset: () => void 
   return (
     <div
       role="alert"
-      className="grid justify-items-center gap-4 rounded-3xl border border-line bg-surface py-20 text-center"
+      className="grid justify-items-center gap-4 rounded-xl border border-line bg-surface px-5 py-20 text-center"
     >
       <h1 className="text-lg font-bold">გვერდი ვერ ჩაიტვირთა</h1>
       <p className="max-w-sm text-sm text-muted">შეამოწმე, ჩართულია თუ არა ბექენდი, და კიდევ სცადე.</p>
-      <button
-        onClick={retry}
-        className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-white"
-      >
+      <button onClick={retry} className={button.main}>
         კიდევ სცადე
       </button>
     </div>

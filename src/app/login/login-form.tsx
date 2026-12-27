@@ -2,9 +2,10 @@
 
 import { useActionState } from 'react';
 
+import { button, inputClass } from '@/components/button';
 import { login } from '@/lib/actions';
 
-const input = 'mt-1.5 w-full rounded-2xl border border-line bg-canvas px-4 py-3 text-base';
+const input = `mt-1.5 ${inputClass} h-11 text-base`;
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, {});
@@ -32,10 +33,7 @@ export function LoginForm() {
           {state.error}
         </p>
       )}
-      <button
-        disabled={pending}
-        className="mt-1 rounded-full bg-primary py-3 font-semibold text-white hover:bg-[#07593a] disabled:opacity-60"
-      >
+      <button disabled={pending} className={`mt-1 h-11 ${button.main}`}>
         {pending ? 'შევდივართ…' : 'შესვლა'}
       </button>
     </form>

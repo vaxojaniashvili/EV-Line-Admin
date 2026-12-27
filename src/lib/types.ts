@@ -33,25 +33,39 @@ export type Verification = {
   submittedAt: string;
 };
 
-export type Listing = {
+export type Texts = { ka: string; en: string; ru: string };
+
+export type Car = {
   id: string;
   owner: Person;
+  /** Ours, not added by a person in the app. */
+  isCompany: boolean;
   status: ReviewStatus;
   rejectReason: string | null;
   paused: boolean;
+  featured: boolean;
   brand: string;
   model: string;
   year: number;
   plate: string;
   fuel: 'electric' | 'hybrid';
+  categories: string[];
+  features: string[];
   seats: number;
   rangeKm: number;
+  acceleration: number | null;
+  horsepower: number | null;
   pricePerDay: number;
   place: { latitude: number; longitude: number; address: string } | null;
-  description: { ka: string };
+  description: Texts;
   photos: Photos;
+  /** False for cut-out pictures on a clear background. */
+  isPhoto: boolean;
   documents: Photos;
   createdAt: string;
+  rentals: number;
+  /** Bookings that are not over yet. While there are any, the car cannot be deleted. */
+  openRentals: number;
 };
 
 export type Rental = {
@@ -60,11 +74,17 @@ export type Rental = {
   car: { id: string; brand: string; model: string; plate: string; photos: Photos };
   renter: Person;
   owner: Person;
+  isCompany: boolean;
   startsAt: string;
   endsAt: string;
   days: number;
   total: number;
   commission: number;
+  extras: string[];
+  pickupId: string;
+  place: { latitude: number; longitude: number; address: string } | null;
+  pickedUpAt: string | null;
+  returnedAt: string | null;
   createdAt: string;
   pickupPhotos: Photos;
   returnPhotos: Photos;
@@ -85,7 +105,33 @@ export type Withdrawal = {
 export type UserRow = Person & {
   role: 'user' | 'admin';
   createdAt: string;
+  blockedAt: string | null;
   verification: ReviewStatus | 'none';
   cars: number;
   rentals: number;
+};
+
+export type UserDetails = UserRow & {
+  avatarUrl: string | null;
+  documents: Omit<Verification, 'user'> | null;
+  balance: { available: number; held: number };
+};
+
+export type ConnectorType = 'CCS2' | 'Type 2' | 'CHAdeMO' | 'GB/T';
+export type Charger = {
+  id: string;
+  name: Texts;
+  address: Texts;
+  latitude: number;
+  longitude: number;
+  powerKw: number;
+  pricePerKwh: number;
+  connectors: {
+    id: string;
+    type: ConnectorType;
+    state: { status: 'available' } | { status: 'offline' } | { status: 'busy'; endsAt: number };
+  }[];
+};
+export type ChargerInput = Omit<Charger, 'id' | 'connectors'> & {
+  connectors: { type: string; status: string; minutes: number | null }[];
 };

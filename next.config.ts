@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Car photos are made small in the browser before they are sent.
+  experimental: { serverActions: { bodySizeLimit: '8mb' } },
   turbopack: {
     rules: {
       '*.css': {

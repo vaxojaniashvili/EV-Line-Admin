@@ -1,21 +1,58 @@
-import { Search as SearchIcon } from 'lucide-react';
 import type { Metadata } from 'next';
-import Form from 'next/form';
 import { Suspense } from 'react';
 
-import { Empty, ListSkeleton, PageTitle, Pager, StatusPill } from '@/components/ui';
+import { CommandMenu } from '@/components/commands';
+import { Toolbar } from '@/components/toolbar';
+import {
+  Cell,
+  type Column,
+  Empty,
+  PageTitle,
+  Pager,
+  PersonLine,
+  StatusPill,
+  Table,
+  TableSkeleton,
+  ToolbarSkeleton,
+} from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatDate, formatPhone } from '@/lib/format';
-import { readPage, type Search } from '@/lib/search';
+import { userCommands } from '@/lib/commands';
+import { formatDate } from '@/lib/format';
+import { type Filter, readList, type Search } from '@/lib/search';
 import type { Page, UserRow } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'მომხმარებლები' };
+
+const FILTERS: Filter[] = [
+  {
+    name: 'status',
+    label: 'სტატუსი',
+    choices: [
+      ['approved', 'საბუთები დამტკიცებულია'],
+      ['pending', 'საბუთები ელოდება'],
+      ['rejected', 'საბუთები უარყოფილია'],
+      ['none', 'საბუთები არ გაუგზავნია'],
+      ['blocked', 'დაბლოკილი'],
+      ['admin', 'ადმინი'],
+    ],
+  },
+];
+const COLUMNS: Column[] = [
+  { title: 'სახელი' },
+  { title: 'საბუთები' },
+  { title: 'მანქანები', className: 'hidden md:table-cell' },
+  { title: 'ქირაობები', className: 'hidden md:table-cell' },
+  { title: 'დარეგისტრირდა', className: 'hidden lg:table-cell' },
+];
 
 export default function UsersPage({ searchParams }: PageProps<'/users'>) {
   return (
     <>
       <PageTitle title="მომხმარებლები" text="ყველა, ვინც აპში დარეგისტრირდა." />
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<ToolbarSkeleton />}>
+        <Toolbar placeholder="სახელი ან ტელეფონი" filters={FILTERS} />
+      </Suspense>
+      <Suspense fallback={<TableSkeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
     </>
@@ -23,60 +60,35 @@ export default function UsersPage({ searchParams }: PageProps<'/users'>) {
 }
 
 async function List({ searchParams }: { searchParams: Search }) {
-  const search = await searchParams;
-  const q = typeof search.q === 'string' ? search.q.slice(0, 80) : '';
-  const page = readPage(search.page);
-  const query = `q=${encodeURIComponent(q)}`;
-  const { items, ...pager } = await api<Page<UserRow>>(`/admin/users?${query}&page=${page}`);
+  const { path, query, page, filtered } = readList(await searchParams, FILTERS);
+  const { items, ...pager } = await api<Page<UserRow>>(`/admin/users?${path}`);
+  if (!items.length) return <Empty filtered={filtered} text="ჯერ არავინ დარეგისტრირებულა." />;
   return (
     <>
-      <Form action="/users" className="relative mb-5 max-w-md">
-        <SearchIcon aria-hidden className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" />
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          aria-label="ძებნა"
-          placeholder="სახელი ან ტელეფონი"
-          className="w-full rounded-full border border-line bg-surface py-3 pr-5 pl-11 text-sm"
-        />
-      </Form>
-      {!items.length ? (
-        <Empty text="ვერავინ მოიძებნა." />
-      ) : (
-        <div className="overflow-x-auto rounded-3xl border border-line bg-surface">
-          <table className="w-full min-w-3xl text-left text-sm">
-            <thead className="text-xs text-muted">
-              <tr>
-                {['სახელი', 'ტელეფონი', 'საბუთები', 'მანქანები', 'ქირაობები', 'დარეგისტრირდა'].map(
-                  (title) => (
-                    <th key={title} scope="col" className="px-5 py-4 font-medium">
-                      {title}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((user) => (
-                <tr key={user.id} className="border-t border-line">
-                  <td className="px-5 py-4 font-semibold">
-                    {user.name}
-                    {user.role === 'admin' && <span className="ml-2 text-xs text-primary">ადმინი</span>}
-                  </td>
-                  <td className="px-5 py-4 whitespace-nowrap tabular-nums">{formatPhone(user.phone)}</td>
-                  <td className="px-5 py-4">
-                    <StatusPill status={user.verification} />
-                  </td>
-                  <td className="px-5 py-4 tabular-nums">{user.cars}</td>
-                  <td className="px-5 py-4 tabular-nums">{user.rentals}</td>
-                  <td className="px-5 py-4 whitespace-nowrap">{formatDate(user.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Table columns={COLUMNS}>
+        {items.map((user) => (
+          <tr key={user.id}>
+            <Cell className="max-w-56">
+              <PersonLine person={user} />
+            </Cell>
+            <Cell>
+              <StatusPill
+                status={user.blockedAt ? 'blocked' : user.role === 'admin' ? 'admin' : user.verification}
+              />
+            </Cell>
+            <Cell className="hidden tabular-nums md:table-cell">{user.cars}</Cell>
+            <Cell className="hidden tabular-nums md:table-cell">{user.rentals}</Cell>
+            <Cell className="hidden whitespace-nowrap lg:table-cell">{formatDate(user.createdAt)}</Cell>
+            <Cell>
+              <CommandMenu
+                label={user.name}
+                links={[{ href: `/users/${user.id}`, label: 'დეტალები' }]}
+                commands={userCommands(user)}
+              />
+            </Cell>
+          </tr>
+        ))}
+      </Table>
       <Pager path="/users" query={query} page={page} {...pager} />
     </>
   );

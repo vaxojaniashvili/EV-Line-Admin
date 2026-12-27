@@ -1,73 +1,108 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import { CommandMenu } from '@/components/commands';
 import { CopyButton } from '@/components/copy-button';
-import { Decision } from '@/components/decision';
-import { Card, Empty, ListSkeleton, PageTitle, PersonLine, StatusPill, Tabs } from '@/components/ui';
+import { Toolbar } from '@/components/toolbar';
+import {
+  Cell,
+  type Column,
+  Empty,
+  PageTitle,
+  Pager,
+  PersonLine,
+  StatusPill,
+  Table,
+  TableSkeleton,
+  ToolbarSkeleton,
+} from '@/components/ui';
 import { api } from '@/lib/api';
+import { withdrawalCommands } from '@/lib/commands';
 import { formatDateTime, formatGel, formatIban } from '@/lib/format';
-import { readChoice, type Search } from '@/lib/search';
-import type { Withdrawal } from '@/lib/types';
+import { type Filter, readList, type Search } from '@/lib/search';
+import type { Page, Withdrawal } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'თანხის გატანა' };
 
-const TABS: [string, string][] = [
-  ['pending', 'ელოდება'],
-  ['paid', 'გადარიცხული'],
-  ['rejected', 'უარყოფილი'],
+const FILTERS: Filter[] = [
+  {
+    name: 'status',
+    label: 'სტატუსი',
+    choices: [
+      ['pending', 'ელოდება'],
+      ['paid', 'გადარიცხული'],
+      ['rejected', 'უარყოფილი'],
+    ],
+  },
+];
+const COLUMNS: Column[] = [
+  { title: 'თანხა' },
+  { title: 'მიმღები' },
+  { title: 'ანგარიში', className: 'hidden lg:table-cell' },
+  { title: 'მოთხოვნა', className: 'hidden md:table-cell' },
+  { title: 'სტატუსი', className: 'hidden sm:table-cell' },
 ];
 
 export default function WithdrawalsPage({ searchParams }: PageProps<'/withdrawals'>) {
   return (
     <>
       <PageTitle title="თანხის გატანა" text="ჯერ ბანკიდან გადარიცხე, მერე აქ მონიშნე." />
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<ToolbarSkeleton />}>
+        <Toolbar placeholder="სახელი ან ტელეფონი" filters={FILTERS} />
+      </Suspense>
+      <Suspense fallback={<TableSkeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
+const Iban = ({ iban }: { iban: string }) => (
+  <span className="inline-flex items-center gap-1 font-mono text-xs">
+    {formatIban(iban)}
+    <CopyButton text={iban} label="ანგარიშის დაკოპირება" />
+  </span>
+);
+
 async function List({ searchParams }: { searchParams: Search }) {
-  const status = readChoice((await searchParams).status, TABS);
-  const rows = await api<Withdrawal[]>(`/admin/withdrawals?status=${status}`);
+  const { path, query, page, filtered } = readList(await searchParams, FILTERS);
+  const { items, ...pager } = await api<Page<Withdrawal>>(`/admin/withdrawals?${path}`);
+  if (!items.length) return <Empty filtered={filtered} text="თანხის გატანა ჯერ არავის მოუთხოვია." />;
   return (
     <>
-      <Tabs path="/withdrawals" current={status} tabs={TABS} />
-      {!rows.length && <Empty text="აქ არაფერია." />}
-      <div className="grid gap-4">
-        {rows.map((row) => (
-          <Card key={row.id} className="grid gap-5">
-            <div className="flex items-start justify-between gap-4">
-              <p className="text-2xl font-bold tabular-nums">{formatGel(row.amount)}</p>
-              <div className="flex flex-col items-end gap-1.5">
+      <Table columns={COLUMNS}>
+        {items.map((row) => (
+          <tr key={row.id}>
+            <Cell className="font-bold whitespace-nowrap tabular-nums">
+              {formatGel(row.amount)}
+              <span className="mt-1 block font-normal sm:hidden">
                 <StatusPill status={row.status} />
-                <span className="text-xs text-muted">{formatDateTime(row.createdAt)}</span>
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <PersonLine person={row.user} label="მიმღები" />
-              <div>
-                <p className="text-xs text-muted">ანგარიში</p>
-                <p className="flex items-center gap-1 font-mono text-sm">
-                  {formatIban(row.iban)}
-                  <CopyButton text={row.iban} label="ანგარიშის დაკოპირება" />
-                </p>
-              </div>
-            </div>
-            {row.status === 'pending' && (
-              <Decision
-                kind="withdrawal"
-                id={row.id}
-                yes="გადარიცხულია"
-                no="უარყოფა"
-                confirmYes={`${formatGel(row.amount)} ბანკიდან უკვე გადარიცხე? ამ ღილაკით ფული არ იგზავნება.`}
-                confirmNo="უარყოფის შემდეგ თანხა მომხმარებლის ბალანსზე დაბრუნდება."
+              </span>
+            </Cell>
+            <Cell className="max-w-56">
+              <PersonLine person={row.user} />
+              <span className="lg:hidden">
+                <Iban iban={row.iban} />
+              </span>
+            </Cell>
+            <Cell className="hidden whitespace-nowrap lg:table-cell">
+              <Iban iban={row.iban} />
+            </Cell>
+            <Cell className="hidden whitespace-nowrap md:table-cell">{formatDateTime(row.createdAt)}</Cell>
+            <Cell className="hidden sm:table-cell">
+              <StatusPill status={row.status} />
+            </Cell>
+            <Cell>
+              <CommandMenu
+                label={`${row.user.name}, ${formatGel(row.amount)}`}
+                links={[{ href: `/users/${row.user.id}`, label: 'მომხმარებლის ნახვა' }]}
+                commands={withdrawalCommands(row)}
               />
-            )}
-          </Card>
+            </Cell>
+          </tr>
         ))}
-      </div>
+      </Table>
+      <Pager path="/withdrawals" query={query} page={page} {...pager} />
     </>
   );
 }
