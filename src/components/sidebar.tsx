@@ -4,12 +4,14 @@ import {
   Banknote,
   CalendarDays,
   CarFront,
+  History,
   IdCard,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
   Menu,
   PlugZap,
+  Settings,
   Users,
   X,
 } from 'lucide-react';
@@ -33,6 +35,8 @@ const ITEMS: Item[] = [
   { href: '/verifications', label: 'საბუთები', icon: IdCard, waiting: ['verifications'] },
   { href: '/withdrawals', label: 'თანხის გატანა', icon: Banknote, waiting: ['withdrawals'] },
   { href: '/chargers', label: 'დამტენები', icon: PlugZap },
+  { href: '/settings', label: 'პარამეტრები', icon: Settings },
+  { href: '/actions', label: 'ცვლილებები', icon: History },
 ];
 
 type Props = { waiting?: Stats['waiting'] };
@@ -88,7 +92,6 @@ const Brand = () => (
   </span>
 );
 
-/** Also shown while the address and the numbers are not known yet. */
 export function SidebarView(props: ViewProps) {
   const [open, setOpen] = useState(false);
   const waiting = props.waiting && Object.values(props.waiting).some(Boolean);

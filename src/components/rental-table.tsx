@@ -3,7 +3,7 @@ import { formatDate, formatGel } from '@/lib/format';
 import type { Rental } from '@/lib/types';
 
 import { CommandMenu } from './commands';
-import { CarLine, Cell, type Column, PersonLine, StatusPill, Table } from './ui';
+import { CarLine, Cell, type Column, PersonLine, paymentStatus, StatusPill, Table } from './ui';
 
 const COLUMNS: Column[] = [
   { title: 'მანქანა' },
@@ -17,6 +17,18 @@ const COLUMNS: Column[] = [
 export const RentalStatus = ({ rental }: { rental: Rental }) => (
   <StatusPill status={rental.cancelRequest === 'pending' ? 'cancelRequested' : rental.status} />
 );
+
+const PAYMENTS = {
+  rentPaid: { label: 'გადახდილია', color: 'text-primary' },
+  rentPartly: { label: 'ნაწილობრივ', color: 'text-warning' },
+  rentUnpaid: { label: 'გადაუხდელია', color: 'text-warning' },
+};
+function Payment({ rental }: { rental: Rental }) {
+  const status = paymentStatus(rental);
+  if (!status) return null;
+  const { label, color } = PAYMENTS[status];
+  return <span className={`block text-xs ${color}`}>{label}</span>;
+}
 
 export function RentalTable({ rentals }: { rentals: Rental[] }) {
   return (
@@ -38,6 +50,7 @@ export function RentalTable({ rentals }: { rentals: Rental[] }) {
           </Cell>
           <Cell className="hidden whitespace-nowrap tabular-nums sm:table-cell">
             {formatGel(rental.total)}
+            <Payment rental={rental} />
           </Cell>
           <Cell>
             <RentalStatus rental={rental} />

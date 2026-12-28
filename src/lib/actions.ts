@@ -4,11 +4,11 @@ import { refresh } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { ApiError, getToken, readAnswer, send, sendToApi } from './api';
+import { ApiError, getToken, readAnswer, readSettings, send, sendToApi } from './api';
 import { errorText } from './labels';
 import { isId } from './search';
 import { SESSION_COOKIE } from './session-cookie';
-import type { ChargerInput } from './types';
+import type { ChargerInput, Settings, SettingsValues } from './types';
 
 const DAY = 24 * 60 * 60;
 export type LoginState = { error?: string; phone?: string };
@@ -34,7 +34,7 @@ export async function login(_state: LoginState, form: FormData): Promise<LoginSt
       sameSite: 'strict',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: 30 * DAY,
+      maxAge: 7 * DAY,
     });
   } catch (error) {
     if (error instanceof ApiError) return { error: errorText(error.code), phone };
@@ -45,14 +45,12 @@ export async function login(_state: LoginState, form: FormData): Promise<LoginSt
 
 export async function logout() {
   const token = await getToken();
-  // The person is signed out here even when the backend cannot be reached.
   if (token) await sendToApi('/auth/logout', { method: 'POST' }, token).catch(() => null);
   (await cookies()).delete(SESSION_COOKIE);
   redirect('/login');
 }
 
 type Change = { method: string; path: (id: string) => string; body?: object };
-/** Everything the buttons and menus can do. The browser picks from this list and cannot name addresses. */
 const CHANGES = {
   approveDocuments: {
     method: 'POST',
@@ -93,6 +91,8 @@ const CHANGES = {
   },
   cancelRental: { method: 'POST', path: (id) => `/admin/rentals/${id}/cancel` },
   completeRental: { method: 'POST', path: (id) => `/admin/rentals/${id}/complete` },
+  markPaid: { method: 'POST', path: (id) => `/admin/rentals/${id}/paid`, body: { paid: true } },
+  markUnpaid: { method: 'POST', path: (id) => `/admin/rentals/${id}/paid`, body: { paid: false } },
   payWithdrawal: { method: 'POST', path: (id) => `/admin/withdrawals/${id}`, body: { status: 'paid' } },
   rejectWithdrawal: {
     method: 'POST',
@@ -107,10 +107,8 @@ export type ChangeName = keyof typeof CHANGES;
 
 type Options = {
   reason?: string;
-  /** The browser opens another page next, so this one is not loaded again. */
   leaving?: boolean;
 };
-/** Returns the error text, or nothing when it worked. */
 export async function change(name: ChangeName, id: string, { reason, leaving }: Options = {}) {
   if (!Object.hasOwn(CHANGES, name) || !isId(id)) return errorText('invalid-input');
   const { method, path, body }: Change = CHANGES[name];
@@ -123,7 +121,13 @@ export async function change(name: ChangeName, id: string, { reason, leaving }: 
   if (!leaving) refresh();
 }
 
-export type SaveResult = { id: string } | { error: string; fields: string[] };
+type Problem = { error: string; fields: string[] };
+const problemOf = (error: unknown): Problem => {
+  if (error instanceof ApiError) return { error: errorText(error.code), fields: error.fields };
+  throw error;
+};
+
+export type SaveResult = { id: string } | Problem;
 async function save(path: string, id: string | null, body: unknown): Promise<SaveResult> {
   if (id !== null && !isId(id)) return { error: errorText('invalid-input'), fields: [] };
   try {
@@ -131,12 +135,33 @@ async function save(path: string, id: string | null, body: unknown): Promise<Sav
     await send('PUT', `${path}/${id}`, body);
     return { id };
   } catch (error) {
-    if (error instanceof ApiError) return { error: errorText(error.code), fields: error.fields };
-    throw error;
+    return problemOf(error);
   }
 }
 
-/** The form holds the photos and a `data` field with everything else. The backend checks all of it. */
 export const saveCar = async (id: string | null, form: FormData) => save('/admin/cars', id, form);
 export const saveCharger = async (id: string | null, charger: ChargerInput) =>
   save('/admin/chargers', id, charger);
+
+async function saveInPlace(work: () => Promise<unknown>): Promise<Problem | undefined> {
+  try {
+    await work();
+  } catch (error) {
+    return problemOf(error);
+  }
+  refresh();
+}
+
+export const saveSettings = async (part: Partial<SettingsValues>) =>
+  saveInPlace(async () => {
+    const values: Partial<Settings> = { ...(await readSettings()), ...part };
+    delete values.promoImageUrl;
+    await send('PUT', '/admin/settings', values);
+  });
+export const savePromoImage = async (form: FormData) =>
+  saveInPlace(() => send('PUT', '/admin/settings/promo-image', form));
+export const deletePromoImage = async () => saveInPlace(() => send('DELETE', '/admin/settings/promo-image'));
+export const saveUserName = async (id: string, name: string) => {
+  if (!isId(id)) return { error: errorText('invalid-input'), fields: [] };
+  return saveInPlace(() => send('PATCH', `/admin/users/${id}`, { name }));
+};

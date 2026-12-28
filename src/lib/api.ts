@@ -5,10 +5,10 @@ import { notFound, redirect } from 'next/navigation';
 
 import { isId } from './search';
 import { SESSION_COOKIE } from './session-cookie';
+import type { Settings } from './types';
 
-export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+export const API_URL = process.env.API_URL || 'http://localhost:4000';
 
-/** An answer the admin can act on. `code` comes from the backend, `fields` are the wrong ones in a form. */
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -39,7 +39,6 @@ export async function readAnswer<T>(response: Response): Promise<T> {
 
 export const getToken = async () => (await cookies()).get(SESSION_COOKIE)?.value;
 
-/** The token stays on this server: the browser never sees it. Without a valid one, the login page opens. */
 async function request<T>(path: string, init?: RequestInit) {
   const token = await getToken();
   if (!token) redirect('/login');
@@ -48,7 +47,6 @@ async function request<T>(path: string, init?: RequestInit) {
   return readAnswer<T>(response);
 }
 
-/** Reads data for a page. When the thing no longer exists, the "not found" page opens. */
 export async function api<T>(path: string): Promise<T> {
   try {
     return await request<T>(path);
@@ -58,7 +56,8 @@ export async function api<T>(path: string): Promise<T> {
   }
 }
 
-/** The id from the address of a page. */
+export const readSettings = () => api<Settings>('/admin/settings');
+
 export async function readId(params: Promise<{ id: string }>) {
   const { id } = await params;
   if (!isId(id)) notFound();

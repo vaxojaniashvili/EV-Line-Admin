@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
 import { CarForm } from '@/components/car-form';
-import { PageTitle } from '@/components/ui';
+import { PageSkeleton, PageTitle } from '@/components/ui';
+import { readSettings } from '@/lib/api';
 
 export const metadata: Metadata = { title: 'ახალი მანქანა' };
 
@@ -11,9 +13,13 @@ export default function NewCarPage() {
       <PageTitle
         back={['/cars', 'მანქანები']}
         title="ჩვენი მანქანის დამატება"
-        text="შენახვისთანავე აპში გამოჩნდება. კლიენტი აყვანის პუნქტს თვითონ აირჩევს."
+        text="შენახვისთანავე აპში გამოჩნდება."
       />
-      <CarForm />
+      <Suspense fallback={<PageSkeleton />}>
+        <NewCar />
+      </Suspense>
     </>
   );
 }
+
+const NewCar = async () => <CarForm settings={await readSettings()} />;

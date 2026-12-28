@@ -15,7 +15,7 @@ import {
   TableSkeleton,
   ToolbarSkeleton,
 } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, readSettings } from '@/lib/api';
 import { documentCommands } from '@/lib/commands';
 import { formatDateTime } from '@/lib/format';
 import { type Filter, readList, REVIEW_CHOICES, type Search } from '@/lib/search';
@@ -50,7 +50,10 @@ export default function VerificationsPage({ searchParams }: PageProps<'/verifica
 
 async function List({ searchParams }: { searchParams: Search }) {
   const { path, query, page, filtered } = readList(await searchParams, FILTERS);
-  const { items, ...pager } = await api<Page<Verification>>(`/admin/verifications?${path}`);
+  const [{ items, ...pager }, { rejectReasons }] = await Promise.all([
+    api<Page<Verification>>(`/admin/verifications?${path}`),
+    readSettings(),
+  ]);
   if (!items.length) return <Empty filtered={filtered} text="საბუთები ჯერ არავის გამოუგზავნია." />;
   return (
     <>
@@ -71,8 +74,9 @@ async function List({ searchParams }: { searchParams: Search }) {
               <CommandMenu
                 label={row.user.name}
                 links={[{ href: `/users/${row.userId}`, label: 'ფოტოების ნახვა' }]}
-                // Approving without looking at the photos would be a mistake, so that is on the person's page.
-                commands={documentCommands(row).filter(({ change }) => change !== 'approveDocuments')}
+                commands={documentCommands(row, rejectReasons).filter(
+                  ({ change }) => change !== 'approveDocuments',
+                )}
               />
             </Cell>
           </tr>

@@ -1,4 +1,4 @@
-import { MapPin, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -12,15 +12,17 @@ import {
   carStatus,
   Fact,
   Facts,
+  Notice,
   PageSkeleton,
   PageTitle,
   PersonLine,
+  PlaceLink,
   StatusPill,
 } from '@/components/ui';
-import { api, readId } from '@/lib/api';
+import { api, readId, readSettings } from '@/lib/api';
 import { carCommands } from '@/lib/commands';
-import { formatDateTime, formatGel, mapUrl } from '@/lib/format';
-import { FEATURES, FUELS } from '@/lib/labels';
+import { formatDateTime, formatGel } from '@/lib/format';
+import { FUELS } from '@/lib/labels';
 import type { Car, Page, Rental } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'მანქანა' };
@@ -35,13 +37,17 @@ export default function CarPage({ params }: PageProps<'/cars/[id]'>) {
 
 async function Details({ params }: { params: Promise<{ id: string }> }) {
   const id = await readId(params);
-  const [car, { items: rentals }] = await Promise.all([
+  const [car, { items: rentals }, settings] = await Promise.all([
     api<Car>(`/admin/cars/${id}`),
     api<Page<Rental>>(`/admin/rentals?carId=${id}`),
+    readSettings(),
   ]);
-  const commands = carCommands(car).map((command) =>
+  const commands = carCommands(car, settings.rejectReasons).map((command) =>
     command.change === 'deleteCar' ? { ...command, leaveTo: '/cars' } : command,
   );
+  const features = settings.features.filter(({ id }) => car.features.includes(id));
+  const categories = settings.categories.filter(({ id }) => car.categories.includes(id));
+  const points = settings.pickupPoints.filter(({ id }) => car.pickupIds?.includes(id) ?? true);
   return (
     <>
       <PageTitle
@@ -62,11 +68,7 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
         <CommandButtons commands={commands} />
       </PageTitle>
       <div className="grid gap-4">
-        {car.rejectReason && (
-          <p className="rounded-xl bg-danger-soft px-5 py-4 text-sm text-danger-dark">
-            უარყოფის მიზეზი: {car.rejectReason}
-          </p>
-        )}
+        {car.rejectReason && <Notice bad>უარყოფის მიზეზი: {car.rejectReason}</Notice>}
         <Card title="მონაცემები">
           <Facts>
             <Fact label="ნომერი">{car.plate}</Fact>
@@ -82,28 +84,25 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
             ) : (
               <PersonLine person={car.owner} label="მფლობელი" />
             )}
-            {car.place && (
-              <Fact label="გადაცემის ადგილი">
-                <a
-                  href={mapUrl(car.place)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-primary hover:underline"
-                >
-                  <MapPin aria-hidden className="size-4 shrink-0" />
-                  {car.place.address}
-                </a>
-              </Fact>
+            {categories.length > 0 && (
+              <Fact label="კატეგორია">{categories.map(({ name }) => name.ka).join(', ')}</Fact>
             )}
+            <Fact label="სად დგას">
+              {car.place ? (
+                <PlaceLink place={car.place}>{car.place.address}</PlaceLink>
+              ) : (
+                points.map(({ name }) => name.ka).join(', ') || 'მითითებული არ არის'
+              )}
+            </Fact>
           </Facts>
-          {(car.description.ka || car.features.length > 0) && (
+          {(car.description.ka || features.length > 0) && (
             <div className="mt-5 grid gap-3 border-t border-line pt-5">
               {car.description.ka && <p className="max-w-prose text-sm">{car.description.ka}</p>}
-              {car.features.length > 0 && (
+              {features.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
-                  {car.features.map((feature) => (
-                    <li key={feature} className="rounded-md bg-canvas px-2 py-1 text-xs">
-                      {FEATURES[feature] ?? feature}
+                  {features.map(({ id, name }) => (
+                    <li key={id} className="rounded-md bg-canvas px-2 py-1 text-xs">
+                      {name.ka}
                     </li>
                   ))}
                 </ul>

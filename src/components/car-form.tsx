@@ -4,13 +4,14 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState, useTransition } from 'react';
 
 import { saveCar } from '@/lib/actions';
+import { FormReader } from '@/lib/form';
 import { photoSrc } from '@/lib/format';
-import { BODIES, FEATURES, FUELS } from '@/lib/labels';
+import { BODIES, FUELS } from '@/lib/labels';
 import type { Choices } from '@/lib/search';
-import type { Car } from '@/lib/types';
+import type { Car, Settings } from '@/lib/types';
 
-import { inputClass } from './button';
-import { CheckField, Field, FormEnd, Labelled, LANGUAGES, readNumber } from './fields';
+import { CarPlace } from './car-place';
+import { CheckList, Field, FormEnd, Labelled, TextFields } from './fields';
 import { PhotoField } from './photo-field';
 import { Select } from './select';
 import { toast } from './toast';
@@ -20,30 +21,38 @@ import { useFreshKey } from './use-fresh-key';
 const PHOTO_SLOTS = ['front', 'back', 'side', 'interior'];
 const SEATS: Choices = Array.from({ length: 9 }, (_, i) => [String(i + 1), String(i + 1)]);
 
-function readForm(form: FormData) {
-  const text = (name: string) => String(form.get(name) ?? '').trim();
-  return {
-    brand: text('brand'),
-    model: text('model'),
-    plate: text('plate'),
-    year: readNumber(form, 'year'),
-    pricePerDay: readNumber(form, 'pricePerDay'),
-    fuel: text('fuel'),
-    body: text('body'),
-    seats: readNumber(form, 'seats'),
-    rangeKm: readNumber(form, 'rangeKm'),
-    acceleration: readNumber(form, 'acceleration'),
-    horsepower: readNumber(form, 'horsepower'),
-    premium: form.has('premium'),
-    features: form.getAll('features'),
-    description: Object.fromEntries(LANGUAGES.map(([code]) => [code, text(`description-${code}`)])),
-  };
+type CarSettings = Pick<Settings, 'features' | 'categories' | 'pickupPoints'>;
+type Props = { car?: Car; settings: CarSettings };
+
+const readCar = (form: FormReader) => ({
+  brand: form.text('brand'),
+  model: form.text('model'),
+  plate: form.text('plate'),
+  year: form.optionalNumber('year'),
+  pricePerDay: form.optionalNumber('pricePerDay'),
+  fuel: form.text('fuel'),
+  body: form.text('body'),
+  seats: form.optionalNumber('seats'),
+  rangeKm: form.optionalNumber('rangeKm'),
+  acceleration: form.optionalNumber('acceleration'),
+  horsepower: form.optionalNumber('horsepower'),
+  categories: form.all('categories'),
+  features: form.all('features'),
+  pickupIds: form.all('pickupIds'),
+  place: readPlace(form),
+  description: form.anyTexts('description'),
+});
+
+function readPlace(form: FormReader) {
+  const address = form.text('place-address');
+  if (!address && !form.text('place-position')) return null;
+  if (address.length < 3) form.fail('place-address', 'ჩაწერე მისამართიც.');
+  return { ...form.position('place-position'), address };
 }
 
-/** Adds one of our own cars, or edits any car. */
-export const CarForm = (props: { car?: Car }) => <Form key={useFreshKey()} {...props} />;
+export const CarForm = (props: Props) => <Form key={useFreshKey()} {...props} />;
 
-function Form({ car }: { car?: Car }) {
+function Form({ car, settings }: Props) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [problem, setProblem] = useState<{ error?: string; fields: string[] }>({ fields: [] });
@@ -52,8 +61,11 @@ function Form({ car }: { car?: Car }) {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const reader = new FormReader(new FormData(event.currentTarget));
+    const values = readCar(reader);
+    if (reader.problem) return setProblem(reader.problem);
     const body = new FormData();
-    body.set('data', JSON.stringify(readForm(new FormData(event.currentTarget))));
+    body.set('data', JSON.stringify(values));
     for (const [slot, photo] of Object.entries(photos.current)) body.set(slot, photo, slot);
     startTransition(async () => {
       const result = await saveCar(car?.id ?? null, body);
@@ -62,11 +74,12 @@ function Form({ car }: { car?: Car }) {
       router.push(`/cars/${result.id}`);
     });
   };
-  const field = (name: string) => ({ name, invalid: problem.fields.includes(name) });
+  const wrong = (name: string) => problem.fields.includes(name);
+  const field = (name: string) => ({ name, invalid: wrong(name) });
   const body = car && (['suv', 'sedan'].find((type) => car.categories.includes(type)) ?? 'other');
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4">
       <Card title="მთავარი">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="მარკა" {...field('brand')} defaultValue={car?.brand} placeholder="Tesla" required />
@@ -97,8 +110,8 @@ function Form({ car }: { car?: Car }) {
             label="ფასი დღეში, ₾"
             {...field('pricePerDay')}
             type="number"
-            min={30}
-            max={5000}
+            min={1}
+            max={100000}
             defaultValue={car?.pricePerDay}
             placeholder="150"
             required
@@ -147,13 +160,6 @@ function Form({ car }: { car?: Car }) {
             defaultValue={car?.acceleration ?? ''}
             hint="არ არის სავალდებულო"
           />
-          <Labelled label="კატეგორია">
-            <CheckField
-              name="premium"
-              label="პრემიუმ კლასი"
-              defaultChecked={car?.categories.includes('premium')}
-            />
-          </Labelled>
         </div>
       </Card>
       <Card title="ფოტოები">
@@ -173,34 +179,19 @@ function Form({ car }: { car?: Car }) {
           პირველი ფოტო მთავარია და სიაში ის ჩანს. დანარჩენი არ არის სავალდებულო.
         </p>
       </Card>
-      <Card title="რა აქვს">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {Object.entries(FEATURES).map(([value, label]) => (
-            <CheckField
-              key={value}
-              name="features"
-              value={value}
-              label={label}
-              defaultChecked={car?.features.includes(value)}
-            />
-          ))}
-        </div>
-      </Card>
+      <CarPlace car={car} points={settings.pickupPoints} wrong={wrong} />
+      {settings.categories.length > 0 && (
+        <Card title="კატეგორია">
+          <CheckList name="categories" items={settings.categories} chosen={car?.categories} />
+        </Card>
+      )}
+      {settings.features.length > 0 && (
+        <Card title="რა აქვს">
+          <CheckList name="features" items={settings.features} chosen={car?.features} />
+        </Card>
+      )}
       <Card title="აღწერა">
-        <div className="grid gap-4 lg:grid-cols-3">
-          {LANGUAGES.map(([code, label]) => (
-            <label key={code} className="block text-sm font-medium">
-              {label}
-              <textarea
-                name={`description-${code}`}
-                rows={4}
-                maxLength={500}
-                defaultValue={car?.description[code]}
-                className={`mt-1.5 h-auto py-2 font-normal ${inputClass.replace('h-10 ', '')}`}
-              />
-            </label>
-          ))}
-        </div>
+        <TextFields name="description" value={car?.description} rows={4} maxLength={500} />
       </Card>
       <FormEnd busy={busy} error={problem.error} back={back} />
     </form>

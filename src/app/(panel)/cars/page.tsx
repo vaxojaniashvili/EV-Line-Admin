@@ -7,7 +7,7 @@ import { button } from '@/components/button';
 import { CarTable } from '@/components/car-table';
 import { Toolbar } from '@/components/toolbar';
 import { Empty, PageTitle, Pager, TableSkeleton, ToolbarSkeleton } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, readSettings } from '@/lib/api';
 import { type Filter, readList, type Search } from '@/lib/search';
 import type { Car, Page } from '@/lib/types';
 
@@ -63,11 +63,14 @@ export default function CarsPage({ searchParams }: PageProps<'/cars'>) {
 
 async function List({ searchParams }: { searchParams: Search }) {
   const { path, query, page, filtered } = readList(await searchParams, FILTERS);
-  const { items, ...pager } = await api<Page<Car>>(`/admin/cars?${path}`);
+  const [{ items, ...pager }, settings] = await Promise.all([
+    api<Page<Car>>(`/admin/cars?${path}`),
+    readSettings(),
+  ]);
   if (!items.length) return <Empty filtered={filtered} text="მანქანა ჯერ არ არის." />;
   return (
     <>
-      <CarTable cars={items} />
+      <CarTable cars={items} settings={settings} />
       <Pager path="/cars" query={query} page={page} {...pager} />
     </>
   );

@@ -12,7 +12,6 @@ const show = (toast: Toast | null) => {
   listeners.forEach((listener) => listener());
 };
 
-/** A short message at the bottom. It stays when the row or the page that caused it is gone. */
 export function toast(text: string, { bad = false } = {}) {
   clearTimeout(timer);
   show({ id: (current?.id ?? 0) + 1, text, bad });

@@ -11,9 +11,7 @@ type Props = {
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
-  /** Sends the choice with a form. */
   name?: string;
-  /** Shown on the button instead of the chosen text. */
   display?: string;
   className?: string;
 };

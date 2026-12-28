@@ -2,7 +2,6 @@ export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export type RentalStatus = 'pending' | 'confirmed' | 'declined' | 'cancelled' | 'active' | 'completed';
 export type WithdrawalStatus = 'pending' | 'paid' | 'rejected';
 
-/** Photo addresses by slot, such as `front`. */
 export type Photos = Record<string, string>;
 export type Person = { id: string; name: string; phone: string };
 export type Page<T> = { total: number; pageSize: number; items: T[] };
@@ -34,11 +33,12 @@ export type Verification = {
 };
 
 export type Texts = { ka: string; en: string; ru: string };
+export type Position = { latitude: number; longitude: number };
+export type Place = Position & { address: string };
 
 export type Car = {
   id: string;
   owner: Person;
-  /** Ours, not added by a person in the app. */
   isCompany: boolean;
   status: ReviewStatus;
   rejectReason: string | null;
@@ -56,15 +56,14 @@ export type Car = {
   acceleration: number | null;
   horsepower: number | null;
   pricePerDay: number;
-  place: { latitude: number; longitude: number; address: string } | null;
+  place: Place | null;
+  pickupIds: string[] | null;
   description: Texts;
   photos: Photos;
-  /** False for cut-out pictures on a clear background. */
   isPhoto: boolean;
   documents: Photos;
   createdAt: string;
   rentals: number;
-  /** Bookings that are not over yet. While there are any, the car cannot be deleted. */
   openRentals: number;
 };
 
@@ -79,16 +78,17 @@ export type Rental = {
   endsAt: string;
   days: number;
   total: number;
+  paidAmount: number;
   commission: number;
-  extras: string[];
-  pickupId: string;
-  place: { latitude: number; longitude: number; address: string } | null;
+  extras: Texts[];
+  pickup: { name: Texts; address: Texts; position: Position | null } | null;
+  place: Place | null;
+  deliveryAddress: string | null;
   pickedUpAt: string | null;
   returnedAt: string | null;
   createdAt: string;
   pickupPhotos: Photos;
   returnPhotos: Photos;
-  /** `pending` while the renter wants to cancel and nobody has answered. */
   cancelRequest: ReviewStatus | null;
   canAnswer: boolean;
 };
@@ -126,6 +126,7 @@ export type Charger = {
   longitude: number;
   powerKw: number;
   pricePerKwh: number;
+  note: Texts | null;
   connectors: {
     id: string;
     type: ConnectorType;
@@ -135,3 +136,50 @@ export type Charger = {
 export type ChargerInput = Omit<Charger, 'id' | 'connectors'> & {
   connectors: { type: string; status: string; minutes: number | null }[];
 };
+
+export type Action = {
+  id: string;
+  action: string;
+  choice: string | null;
+  status: number | null;
+  createdAt: string;
+  admin: string;
+};
+
+export type PickupPoint = { id: string; name: Texts; address: Texts; position: Position | null };
+export type Extra = {
+  id: string;
+  icon: string;
+  name: Texts;
+  note: Texts;
+  pricePerDay: number;
+  active: boolean;
+  needsAddress: boolean;
+};
+export type Question = { question: Texts; answer: Texts };
+export type Discount = { days: number; percent: number };
+export type Category = { id: string; icon: string; name: Texts };
+export type Feature = { id: string; name: Texts };
+
+export type SettingsValues = {
+  support: { phone: string; email: string; hours: Texts; callNote: Texts; emailNote: Texts };
+  faq: Question[];
+  pickupPoints: PickupPoint[];
+  extras: Extra[];
+  discounts: Discount[];
+  booking: { maxDays: number; startWithinDays: number };
+  commissionPercent: number;
+  minWithdrawal: number;
+  carPrice: { min: number; max: number };
+  renter: { minAge: number; minExperience: number };
+  categories: Category[];
+  features: Feature[];
+  map: Position & { city: Texts };
+  fastChargerKw: number;
+  announcement: Texts;
+  promo: { title: Texts; text: Texts };
+  terms: Texts;
+  privacy: Texts;
+  rejectReasons: { cars: Texts[]; documents: Texts[] };
+};
+export type Settings = SettingsValues & { promoImageUrl: string | null };

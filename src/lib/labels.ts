@@ -14,6 +14,7 @@ export const SLOT_LABELS: Record<string, string> = {
   dashboard: 'პანელი',
   registration: 'ტექპასპორტი',
   identity: 'მფლობელის პირადობა',
+  image: 'სურათი',
 };
 
 const ERRORS: Record<string, string> = {
@@ -24,7 +25,7 @@ const ERRORS: Record<string, string> = {
   'car-busy': 'ამ დღეებში მანქანა უკვე დაკავებულია.',
   'wrong-login': 'ტელეფონი ან პაროლი არასწორია.',
   'not-admin': 'ამ ანგარიშს ადმინის უფლება არ აქვს.',
-  'too-many-attempts': 'ძალიან ბევრი მცდელობა იყო. სცადე 15 წუთში.',
+  'too-many-attempts': 'ძალიან ბევრი მცდელობა იყო. სცადე ერთ საათში.',
   'too-many-requests': 'ძალიან ბევრი მოთხოვნაა. ცოტა ხანში სცადე.',
   'invalid-input': 'შეავსე ველები სწორად.',
   'not-found': 'ეს უკვე წაშლილია.',
@@ -37,35 +38,63 @@ const ERRORS: Record<string, string> = {
   'not-picked-up': 'მანქანა ახლა გზაში არ არის. გვერდი განაახლე.',
   'cannot-block-admin': 'ადმინის დაბლოკვა არ შეიძლება.',
   blocked: 'ეს ანგარიში დაბლოკილია.',
+  'pickup-in-use': 'წაშლილი ადგილი რომელიმე მანქანას უწერია. ჯერ მანქანაში შეცვალე, მერე წაშალე.',
+  'pickup-missing': 'მიუთითე, სად დგას მანქანა.',
+  'cannot-pay': 'ამ ჯავშანზე გადახდას ვერ მონიშნავ. გვერდი განაახლე.',
+  'already-withdrawn': 'მფლობელს ეს თანხა უკვე გატანილი აქვს, ამიტომ ნიშანს ვერ მოხსნი.',
+  'settings-changed': 'პარამეტრები ამასობაში შეიცვალა. გვერდი განაახლე და კიდევ სცადე.',
+  'invalid-request': 'ტექსტი ძალიან დიდია. ცოტა შეამოკლე და კიდევ სცადე.',
 };
 
 export const errorText = (code: string) => ERRORS[code] ?? 'ვერ მოხერხდა. კიდევ სცადე.';
 
 export const FUELS: Record<string, string> = { electric: 'ელექტრო', hybrid: 'ჰიბრიდი' };
 export const BODIES: Record<string, string> = { sedan: 'სედანი', suv: 'ჯიპი', other: 'სხვა' };
-/** The same names as in the app. */
-export const FEATURES: Record<string, string> = {
-  fastCharge: 'სწრაფი დატენვა',
-  autopilot: 'ავტოპილოტი',
-  camera: '360° კამერა',
-  panorama: 'პანორამული ჭერი',
-  heatedSeats: 'გამათბობელი სავარძლები',
-  awd: 'სრული ამძრავი',
-  carplay: 'Apple CarPlay',
-  climate: 'კლიმატ-კონტროლი',
-};
-export const EXTRAS: Record<string, string> = {
-  insurance: 'სრული დაზღვევა',
-  childSeat: 'ბავშვის სავარძელი',
-};
-export const PICKUPS: Record<string, string> = {
-  vake: 'ვაკე',
-  airport: 'აეროპორტი',
-  batumi: 'ბათუმი',
-  owner: 'მფლობელთან',
-};
 export const CONNECTOR_STATES: Record<string, string> = {
   available: 'თავისუფალი',
   busy: 'დაკავებული',
   offline: 'არ მუშაობს',
+};
+export const ICONS: Record<string, string> = {
+  'shield-checkmark': 'ფარი',
+  happy: 'ღიმილი',
+  location: 'მისამართი',
+  diamond: 'ბრილიანტი',
+  'car-sport': 'მანქანა',
+  flash: 'ელვა',
+  people: 'ხალხი',
+  briefcase: 'ჩანთა',
+  bus: 'ავტობუსი',
+  wifi: 'ინტერნეტი',
+  snow: 'ფიფქი',
+  sunny: 'მზე',
+  star: 'ვარსკვლავი',
+  bicycle: 'ველოსიპედი',
+  paw: 'თათი',
+  leaf: 'ფოთოლი',
+  navigate: 'ისარი',
+  camera: 'კამერა',
+  'musical-notes': 'მუსიკა',
+  build: 'ხელსაწყო',
+};
+export const SETTINGS: Record<string, string> = {
+  support: 'კონტაქტი',
+  faq: 'კითხვები',
+  pickupPoints: 'ადგილები',
+  extras: 'დამატებები',
+  discounts: 'ფასდაკლება',
+  booking: 'ჯავშანი',
+  commissionPercent: 'საკომისიო',
+  minWithdrawal: 'გატანა',
+  carPrice: 'მანქანის ფასი',
+  renter: 'მძღოლი',
+  categories: 'კატეგორიები',
+  features: 'რა აქვს მანქანას',
+  map: 'რუკა',
+  fastChargerKw: 'სწრაფი დამტენი',
+  announcement: 'განცხადება',
+  promo: 'ბანერი',
+  terms: 'წესები',
+  privacy: 'პირადი მონაცემები',
+  rejectReasons: 'უარყოფის მიზეზები',
 };

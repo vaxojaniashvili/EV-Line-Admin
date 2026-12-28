@@ -1,7 +1,6 @@
 const base =
   'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-50';
 
-/** Classes, because the same look is needed on links, buttons and the parts of a menu. */
 export const button = {
   main: `${base} bg-primary text-white hover:bg-primary-dark`,
   danger: `${base} bg-danger text-white hover:bg-danger-dark`,

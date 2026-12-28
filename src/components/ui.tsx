@@ -1,10 +1,12 @@
-import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Inbox, MapPin } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { formatPhone, photoSrc } from '@/lib/format';
-import type { Car, Person, Photos } from '@/lib/types';
+import { formatPhone, mapUrl, photoSrc } from '@/lib/format';
+import type { Car, Person, Photos, Position, Rental } from '@/lib/types';
+
+import { canBePaid } from '@/lib/commands';
 
 import { button } from './button';
 
@@ -22,6 +24,9 @@ const STATUSES: Record<string, { label: string; tone: keyof typeof TONES }> = {
   active: { label: 'გზაშია', tone: 'good' },
   completed: { label: 'დასრულებული', tone: 'quiet' },
   paid: { label: 'გადარიცხული', tone: 'good' },
+  rentPaid: { label: 'გადახდილია', tone: 'good' },
+  rentPartly: { label: 'ნაწილობრივ გადახდილი', tone: 'waiting' },
+  rentUnpaid: { label: 'არ არის გადახდილი', tone: 'waiting' },
   rejected: { label: 'უარყოფილი', tone: 'bad' },
   declined: { label: 'უარი ეთქვა', tone: 'bad' },
   cancelled: { label: 'გაუქმებული', tone: 'quiet' },
@@ -48,13 +53,18 @@ export function StatusPill({ status }: { status: string }) {
 export const carStatus = ({ status, paused }: Car) =>
   status === 'approved' ? (paused ? 'paused' : 'live') : status;
 
+export function paymentStatus({ status, paidAmount, total }: Rental) {
+  if (!canBePaid(status) && !paidAmount) return null;
+  if (paidAmount >= total) return 'rentPaid';
+  return paidAmount ? 'rentPartly' : 'rentUnpaid';
+}
+
 type PageTitleProps = {
   title: ReactNode;
   text?: ReactNode;
   back?: [href: string, label: string];
   children?: ReactNode;
 };
-/** `children` are the buttons on the right. */
 export function PageTitle({ title, text, back, children }: PageTitleProps) {
   return (
     <header className="mb-6">
@@ -90,6 +100,28 @@ export function Card({ title, aside, children, className = '' }: CardProps) {
       )}
       {children}
     </section>
+  );
+}
+
+export const Notice = ({ bad, children }: { bad?: boolean; children: ReactNode }) => (
+  <p
+    className={`rounded-xl px-5 py-4 text-sm ${bad ? 'bg-danger-soft text-danger-dark' : 'bg-warning-soft text-warning'}`}
+  >
+    {children}
+  </p>
+);
+
+export function PlaceLink({ place, children }: { place: Position; children: ReactNode }) {
+  return (
+    <a
+      href={mapUrl(place)}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-primary hover:underline"
+    >
+      <MapPin aria-hidden className="size-4 shrink-0" />
+      {children}
+    </a>
   );
 }
 
@@ -145,7 +177,6 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** Column titles. On small screens the less important columns are hidden, as in the cells below them. */
 export type Column = { title: string; className?: string };
 export function Table({ columns, children }: { columns: Column[]; children: ReactNode }) {
   return (
@@ -175,7 +206,6 @@ export function Table({ columns, children }: { columns: Column[]; children: Reac
   );
 }
 
-/** On a phone the first cell gets only the space that is left, so the menu at the end stays visible. */
 export function Cell({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
     <td

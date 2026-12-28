@@ -1,9 +1,7 @@
 export type Search = Promise<Record<string, string | string[] | undefined>>;
-/** Value and text of each choice in a dropdown. */
 export type Choices = [value: string, label: string][];
 export type Filter = { name: string; label: string; choices: Choices };
 
-/** Ids go into the backend's address, so nothing else may get through. */
 export const isId = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
 
@@ -13,10 +11,6 @@ export const REVIEW_CHOICES: Choices = [
   ['rejected', 'უარყოფილი'],
 ];
 
-/**
- * Turns the address bar into a request to the backend. It can hold anything, so unknown values are
- * dropped. `filtered` tells an empty list from a search without results.
- */
 export function readList(search: Awaited<Search>, filters: Filter[]) {
   const query = new URLSearchParams();
   if (typeof search.q === 'string' && search.q.trim()) query.set('q', search.q.trim().slice(0, 80));

@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState, useTransition } from 'react';
 
 import { saveCharger } from '@/lib/actions';
+import { FormReader } from '@/lib/form';
 import { CONNECTOR_STATES } from '@/lib/labels';
 import type { Choices } from '@/lib/search';
-import type { Charger, Texts } from '@/lib/types';
+import type { Charger } from '@/lib/types';
 
 import { button, inputClass } from './button';
-import { Field, FormEnd, LANGUAGES, readNumber } from './fields';
+import { Field, FormEnd, PositionField, TextFields } from './fields';
 import { Select } from './select';
 import { toast } from './toast';
 import { Card } from './ui';
@@ -26,7 +27,6 @@ function toRows({ connectors }: Charger): Row[] {
   const now = Date.now();
   return connectors.map(({ type, state }, key) => {
     const left = state.status === 'busy' ? Math.ceil((state.endsAt - now) / 60_000) : 0;
-    // A busy time that is over means that the connector is free.
     const status = state.status === 'busy' && left <= 0 ? 'available' : state.status;
     return { key, type, status, minutes: String(left > 0 ? left : 30) };
   });
@@ -44,28 +44,24 @@ function Form({ charger }: { charger?: Charger }) {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const texts = (name: string) =>
-      Object.fromEntries(
-        LANGUAGES.map(([code]) => [code, String(form.get(`${name}-${code}`)).trim()]),
-      ) as Texts;
-    const [latitude, longitude, ...more] = String(form.get('position')).split(',').map(parseFloat);
-    if (more.length || !Number.isFinite(latitude) || !Number.isFinite(longitude))
-      return setProblem({ error: 'კოორდინატები ასე ჩაწერე: 41.7151, 44.8271', fields: ['latitude'] });
+    const form = new FormReader(new FormData(event.currentTarget));
+    const note = form.optionalTexts('note');
+    const values = {
+      name: form.texts('name'),
+      address: form.texts('address'),
+      ...form.position('position'),
+      powerKw: form.number('powerKw'),
+      pricePerKwh: form.number('pricePerKwh'),
+      note: note.ka ? note : null,
+      connectors: rows.map(({ type, status, minutes }) => ({
+        type,
+        status,
+        minutes: status === 'busy' ? Number(minutes) : null,
+      })),
+    };
+    if (form.problem) return setProblem(form.problem);
     startTransition(async () => {
-      const result = await saveCharger(charger?.id ?? null, {
-        name: texts('name'),
-        address: texts('address'),
-        latitude,
-        longitude,
-        powerKw: readNumber(form, 'powerKw') ?? NaN,
-        pricePerKwh: readNumber(form, 'pricePerKwh') ?? NaN,
-        connectors: rows.map(({ type, status, minutes }) => ({
-          type,
-          status,
-          minutes: status === 'busy' ? Number(minutes) : null,
-        })),
-      });
+      const result = await saveCharger(charger?.id ?? null, values);
       if ('error' in result) return setProblem(result);
       toast(charger ? 'ცვლილება შენახულია' : 'დამტენი დაემატა');
       router.push('/chargers');
@@ -74,44 +70,35 @@ function Form({ charger }: { charger?: Charger }) {
   const wrong = (name: string) => problem.fields.includes(name);
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4">
       <Card title="სახელი და მისამართი">
-        <div className="grid gap-4 lg:grid-cols-3">
-          {LANGUAGES.map(([code, label]) => (
-            <Field
-              key={code}
-              name={`name-${code}`}
-              label={`სახელი ${label}`}
-              defaultValue={charger?.name[code]}
-              invalid={wrong('name')}
-              minLength={2}
-              maxLength={120}
-              required
-            />
-          ))}
-          {LANGUAGES.map(([code, label]) => (
-            <Field
-              key={code}
-              name={`address-${code}`}
-              label={`მისამართი ${label}`}
-              defaultValue={charger?.address[code]}
-              invalid={wrong('address')}
-              minLength={2}
-              maxLength={120}
-              required
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-4">
+          <TextFields
+            name="name"
+            label="სახელი"
+            value={charger?.name}
+            invalid={wrong('name')}
+            minLength={2}
+            maxLength={120}
+            required
+          />
+          <TextFields
+            name="address"
+            label="მისამართი"
+            value={charger?.address}
+            invalid={wrong('address')}
+            minLength={2}
+            maxLength={120}
+            required
+          />
         </div>
       </Card>
       <Card title="მონაცემები">
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Field
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <PositionField
             name="position"
-            label="კოორდინატები"
-            defaultValue={charger && `${charger.latitude}, ${charger.longitude}`}
-            placeholder="41.7151, 44.8271"
-            hint="Google Maps-ში ადგილს მარჯვენა ღილაკით დააჭირე და პირველი სტრიქონი დააკოპირე."
-            invalid={wrong('latitude') || wrong('longitude')}
+            value={charger}
+            invalid={wrong('position') || wrong('latitude') || wrong('longitude')}
             required
           />
           <Field
@@ -195,6 +182,18 @@ function Form({ charger }: { charger?: Charger }) {
             </li>
           ))}
         </ul>
+      </Card>
+      <Card title="შენიშვნა">
+        <p className="-mt-2 mb-4 max-w-prose text-sm text-muted">
+          თუ სადგური არ მუშაობს, დაწერე რატომ. აპში ამ ტექსტს დაინახავენ. სავალდებულო არ არის.
+        </p>
+        <TextFields
+          name="note"
+          value={charger?.note ?? undefined}
+          minLength={2}
+          maxLength={200}
+          invalid={wrong('note')}
+        />
       </Card>
       <FormEnd busy={busy} error={problem.error} back="/chargers" />
     </form>

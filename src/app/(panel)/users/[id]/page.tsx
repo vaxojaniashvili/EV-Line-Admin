@@ -6,8 +6,9 @@ import { CarTable } from '@/components/car-table';
 import { CommandButtons } from '@/components/commands';
 import { Photos } from '@/components/photos';
 import { RentalTable } from '@/components/rental-table';
+import { UserName } from '@/components/user-name';
 import { Card, Fact, Facts, PageSkeleton, PageTitle, StatusPill } from '@/components/ui';
-import { api, readId } from '@/lib/api';
+import { api, readId, readSettings } from '@/lib/api';
 import { documentCommands, userCommands } from '@/lib/commands';
 import { formatDate, formatDateTime, formatGel, formatPhone } from '@/lib/format';
 import type { Car, Page, Rental, UserDetails } from '@/lib/types';
@@ -24,10 +25,11 @@ export default function UserPage({ params }: PageProps<'/users/[id]'>) {
 
 async function Details({ params }: { params: Promise<{ id: string }> }) {
   const id = await readId(params);
-  const [user, cars, rentals] = await Promise.all([
+  const [user, cars, rentals, settings] = await Promise.all([
     api<UserDetails>(`/admin/users/${id}`),
     api<Page<Car>>(`/admin/cars?ownerId=${id}`),
     api<Page<Rental>>(`/admin/rentals?userId=${id}`),
+    readSettings(),
   ]);
   const { documents, balance } = user;
   const heading = (title: string, path: string, { total, items }: Page<unknown>) => (
@@ -59,6 +61,7 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
           </a>
         }
       >
+        <UserName id={id} name={user.name} />
         <CommandButtons commands={userCommands(user)} />
       </PageTitle>
       <div className="grid gap-4">
@@ -68,7 +71,7 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
               <Facts>
                 <Fact label="დარეგისტრირდა">{formatDate(user.createdAt)}</Fact>
                 <Fact label="ბალანსი">{formatGel(balance.available)}</Fact>
-                <Fact label="ჯერ არ დასრულებულა">{formatGel(balance.held)}</Fact>
+                <Fact label="ჯერ ვერ გაიტანს">{formatGel(balance.held)}</Fact>
                 <Fact label="ქირაობს">{user.rentals}-ჯერ</Fact>
               </Facts>
             </Card>
@@ -78,7 +81,7 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
                   <Photos photos={documents.photos} />
                   {documents.reason && <p className="text-sm text-danger">მიზეზი: {documents.reason}</p>}
                   <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
-                    <CommandButtons commands={documentCommands(documents)} />
+                    <CommandButtons commands={documentCommands(documents, settings.rejectReasons)} />
                     <span className="text-xs text-muted sm:ml-auto">
                       გამოგზავნა {formatDateTime(documents.submittedAt)}
                     </span>
@@ -93,7 +96,7 @@ async function Details({ params }: { params: Promise<{ id: string }> }) {
         {cars.items.length > 0 && (
           <section className="mt-2">
             {heading('მანქანები', '/cars', cars)}
-            <CarTable cars={cars.items} />
+            <CarTable cars={cars.items} settings={settings} />
           </section>
         )}
         {rentals.items.length > 0 && (

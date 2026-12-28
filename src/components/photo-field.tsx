@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { SLOT_LABELS } from '@/lib/labels';
 
 const MAX_SIDE = 1800;
-/** Phone photos are many megabytes. Smaller ones look the same here and are sent at once. */
 async function shrink(file: File) {
   const picture = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
@@ -16,7 +15,6 @@ async function shrink(file: File) {
   canvas.height = Math.round(picture.height * scale);
   canvas.getContext('2d')!.drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
-  // WebP keeps a clear background. Safari cannot write it and gives a PNG, which can be large.
   const webp = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.86));
   if (webp?.type === 'image/webp') return webp;
   return new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
@@ -24,7 +22,6 @@ async function shrink(file: File) {
 
 type Props = {
   slot: string;
-  /** The photo that is already saved. */
   saved?: string;
   onPick: (slot: string, photo: Blob) => void;
 };

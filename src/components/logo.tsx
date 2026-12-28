@@ -1,4 +1,3 @@
-/** The same drawing as the app's logo. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 20 100 66" className={className} fill="currentColor" aria-hidden>

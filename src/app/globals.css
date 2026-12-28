@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 
-/* The brand colours of the app on calm neutral greys. */
 @theme inline {
   --color-forest: #042c1e;
   --color-lime: #c8f75a;
@@ -35,7 +34,6 @@
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
-  /* Only the photo viewer uses this one. */
   dialog::backdrop {
     background: rgb(4 30 20 / 0.97);
   }

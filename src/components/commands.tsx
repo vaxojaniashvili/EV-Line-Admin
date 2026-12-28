@@ -102,7 +102,6 @@ const item =
   'flex h-9 cursor-pointer items-center rounded-lg px-3 text-sm outline-none select-none data-[highlighted]:bg-canvas';
 
 type MenuProps = { label: string; links?: { href: string; label: string }[]; commands: Command[] };
-/** The "⋯" at the end of a row. */
 export function CommandMenu({ label, links = [], commands }: MenuProps) {
   const { busy, start, dialog } = useCommands();
   if (!links.length && !commands.length) return null;
@@ -148,7 +147,6 @@ export function CommandMenu({ label, links = [], commands }: MenuProps) {
   );
 }
 
-/** The same commands as buttons, on the page of one thing. */
 export function CommandButtons({ commands }: { commands: Command[] }) {
   const { busy, start, dialog } = useCommands();
   return (

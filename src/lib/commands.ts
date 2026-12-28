@@ -1,36 +1,35 @@
 import type { ChangeName } from './actions';
-import type { Car, Charger, Rental, UserDetails, UserRow, Verification, Withdrawal } from './types';
+import type {
+  Car,
+  Charger,
+  Rental,
+  RentalStatus,
+  Settings,
+  Texts,
+  UserDetails,
+  UserRow,
+  Verification,
+  Withdrawal,
+} from './types';
 
 import { formatGel } from './format';
 
-/** One thing an admin can do. The same list fills the "⋯" menu of a row and the buttons of a page. */
 export type Command = {
   change: ChangeName;
   id: string;
   label: string;
-  /** Shown for a moment when it worked. */
   done: string;
   tone?: 'main' | 'danger';
-  /** Asks first. With `reasons` the admin also has to write why, and the person sees it. */
   confirm?: { title: string; text: string; button: string; reasons?: string[] };
-  /** The page to open afterwards, when the thing itself is gone. */
   leaveTo?: string;
 };
 
-const CAR_REASONS = [
-  'ფოტოები ბუნდოვანია',
-  'ტექპასპორტი არ იკითხება',
-  'ნომერი არ ემთხვევა',
-  'მფლობელი არ ემთხვევა',
-];
-const DOCUMENT_REASONS = [
-  'ფოტო ბუნდოვანია',
-  'საბუთი ბოლომდე არ ჩანს',
-  'საბუთს ვადა გაუვიდა',
-  'სახელი არ ემთხვევა',
-];
+type Reasons = Settings['rejectReasons'];
+const georgian = (texts: Texts[]) => texts.map(({ ka }) => ka);
 
-export function carCommands(car: Car): Command[] {
+export const canBePaid = (status: RentalStatus) => ['confirmed', 'active', 'completed'].includes(status);
+
+export function carCommands(car: Car, reasons: Reasons): Command[] {
   const { id } = car;
   const name = `${car.brand} ${car.model} (${car.plate})`;
   const list: Command[] = [];
@@ -62,7 +61,7 @@ export function carCommands(car: Car): Command[] {
         title: car.status === 'pending' ? 'უარყოფა' : 'დამტკიცების მოხსნა',
         text: `${name} აპში არ გამოჩნდება. მფლობელი შეასწორებს და ხელახლა გამოგზავნის.`,
         button: car.status === 'pending' ? 'უარყოფა' : 'მოხსნა',
-        reasons: CAR_REASONS,
+        reasons: georgian(reasons.cars),
       },
     });
   list.push({
@@ -79,6 +78,40 @@ export function carCommands(car: Car): Command[] {
       button: 'წაშლა',
     },
   });
+  return list;
+}
+
+function paymentCommands({ id, status, total, paidAmount, isCompany }: Rental): Command[] {
+  const paidThenCancelled = status === 'cancelled' && paidAmount > 0;
+  if (!canBePaid(status) && !paidThenCancelled) return [];
+  const list: Command[] = [];
+  const rule = isCompany
+    ? ''
+    : ' მფლობელი თანხას მაშინ გაიტანს, როცა ქირაობა დასრულდება და გადახდილიც იქნება.';
+  if (canBePaid(status) && paidAmount < total)
+    list.push({
+      change: 'markPaid',
+      id,
+      label: 'გადახდილად მონიშვნა',
+      done: 'მონიშნულია გადახდილად',
+      confirm: {
+        title: `${formatGel(total)} მიღებულია?`,
+        text: `ეს მხოლოდ ნიშანია, ფული არ იგზავნება და არ ჩამოიჭრება.${rule}`,
+        button: 'დიახ, გადახდილია',
+      },
+    });
+  if (paidAmount > 0)
+    list.push({
+      change: 'markUnpaid',
+      id,
+      label: 'გადახდის ნიშნის მოხსნა',
+      done: 'ნიშანი მოხსნილია',
+      confirm: {
+        title: 'გადახდის ნიშნის მოხსნა',
+        text: `ჯავშანი გადაუხდელად ჩაითვლება. ეს მხოლოდ ნიშანია, ფული უკან არ ბრუნდება.${rule}`,
+        button: 'მოხსნა',
+      },
+    });
   return list;
 }
 
@@ -114,6 +147,7 @@ export function rentalCommands(rental: Rental): Command[] {
         confirm: { title: 'უარი ჯავშანზე', text: 'უკან ვეღარ დააბრუნებ.', button: 'უარის თქმა' },
       },
     );
+  list.push(...paymentCommands(rental));
   if (rental.status === 'active')
     list.push({
       change: 'completeRental',
@@ -143,7 +177,10 @@ export function rentalCommands(rental: Rental): Command[] {
   return list;
 }
 
-export function documentCommands(check: Pick<Verification, 'userId' | 'status'>): Command[] {
+export function documentCommands(
+  check: Pick<Verification, 'userId' | 'status'>,
+  reasons: Reasons,
+): Command[] {
   const list: Command[] = [];
   if (check.status === 'pending')
     list.push({
@@ -164,7 +201,7 @@ export function documentCommands(check: Pick<Verification, 'userId' | 'status'>)
         title: check.status === 'pending' ? 'საბუთების უარყოფა' : 'საბუთების დამტკიცების მოხსნა',
         text: 'სანამ ახალ საბუთებს არ ატვირთავს, მანქანას ვერ დაჯავშნის.',
         button: check.status === 'pending' ? 'უარყოფა' : 'მოხსნა',
-        reasons: DOCUMENT_REASONS,
+        reasons: georgian(reasons.documents),
       },
     });
   return list;

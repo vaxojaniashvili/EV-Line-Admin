@@ -8,11 +8,9 @@ import { photoSrc } from '@/lib/format';
 import { SLOT_LABELS } from '@/lib/labels';
 import type { Photos as PhotoMap } from '@/lib/types';
 
-/** The database does not keep the order of the photos, the labels do. */
 const ORDER = Object.keys(SLOT_LABELS);
 const round = 'grid size-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/30';
 
-/** Small photos that open over the whole screen. Arrow keys move between them, Escape closes. */
 export function Photos({ photos, title }: { photos: PhotoMap; title?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);

@@ -1,7 +1,7 @@
 import { carCommands } from '@/lib/commands';
 import { formatGel, formatPhone } from '@/lib/format';
 import { FUELS } from '@/lib/labels';
-import type { Car } from '@/lib/types';
+import type { Car, Settings } from '@/lib/types';
 
 import { CommandMenu } from './commands';
 import { CarLine, carStatus, Cell, type Column, StatusPill, Table } from './ui';
@@ -15,7 +15,7 @@ const COLUMNS: Column[] = [
   { title: 'სტატუსი' },
 ];
 
-export function CarTable({ cars }: { cars: Car[] }) {
+export function CarTable({ cars, settings }: { cars: Car[]; settings: Settings }) {
   return (
     <Table columns={COLUMNS}>
       {cars.map((car) => (
@@ -57,7 +57,7 @@ export function CarTable({ cars }: { cars: Car[] }) {
                 { href: `/cars/${car.id}`, label: 'დეტალები' },
                 { href: `/cars/${car.id}/edit`, label: 'რედაქტირება' },
               ]}
-              commands={carCommands(car)}
+              commands={carCommands(car, settings.rejectReasons)}
             />
           </Cell>
         </tr>

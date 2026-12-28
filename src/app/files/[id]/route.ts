@@ -2,7 +2,6 @@ import type { NextRequest } from 'next/server';
 
 import { getToken, sendToApi } from '@/lib/api';
 
-/** Photos need the admin's token, which the browser does not have, so they pass through here. */
 export async function GET(_request: NextRequest, { params }: RouteContext<'/files/[id]'>) {
   const { id } = await params;
   const token = await getToken();

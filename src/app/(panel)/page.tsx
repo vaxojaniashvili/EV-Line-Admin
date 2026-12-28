@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { RentalTable } from '@/components/rental-table';
+import { SupportWarning } from '@/components/support-warning';
 import { Card, Empty, PageSkeleton, PageTitle } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, readSettings } from '@/lib/api';
 import { formatGel } from '@/lib/format';
 import type { Page, Rental, Stats } from '@/lib/types';
 
@@ -38,9 +39,10 @@ export default function OverviewPage() {
 }
 
 async function Overview() {
-  const [stats, latest] = await Promise.all([
+  const [stats, latest, { support }] = await Promise.all([
     api<Stats>('/admin/stats'),
     api<Page<Rental>>('/admin/rentals'),
+    readSettings(),
   ]);
   const numbers: [label: string, value: string | number, href: string][] = [
     ['საკომისიო სხვის მანქანებზე', formatGel(stats.commission), '/rentals?status=completed'],
@@ -53,6 +55,11 @@ async function Overview() {
   const queues = QUEUES.filter(({ key }) => stats.waiting[key] > 0);
   return (
     <div className="grid gap-6">
+      <SupportWarning support={support}>
+        <Link href="/settings/support" className="font-semibold underline">
+          შევსება
+        </Link>
+      </SupportWarning>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
         <Card title="შენს პასუხს ელოდება">
           {queues.length ? (

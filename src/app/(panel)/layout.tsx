@@ -7,7 +7,6 @@ import { api } from '@/lib/api';
 import type { Stats } from '@/lib/types';
 
 async function SidebarWithCounts() {
-  // The page itself reports problems. The menu only loses its numbers.
   const stats = await api<Stats>('/admin/stats').catch((error) => {
     if (error?.digest) throw error;
     return undefined;
