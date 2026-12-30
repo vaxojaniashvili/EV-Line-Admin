@@ -95,7 +95,7 @@ export function PricesForm({ values }: { values: Prices }) {
                   name="startWithinDays"
                   label="რამდენი დღით ადრე"
                   min={1}
-                  max={90}
+                  max={365}
                   defaultValue={values.booking.startWithinDays}
                   invalid={wrong('booking')}
                   hint="დღევანდელი დღის ჩათვლით. 14 ნიშნავს ორ კვირას."
